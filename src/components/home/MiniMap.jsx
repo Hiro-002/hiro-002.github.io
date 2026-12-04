@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import { useEffect, useRef } from 'react'
+import { DARK_BASE, MAX_ZOOM } from '../../lib/tiles'
 
 /** Small decorative map (not interactive) with glowing dots for each place. */
 export default function MiniMap({ places }) {
@@ -9,7 +10,7 @@ export default function MiniMap({ places }) {
       zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
       doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false,
     })
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd' }).addTo(map)
+    L.tileLayer(DARK_BASE, { maxZoom: MAX_ZOOM }).addTo(map)
     const pts = places.map((p) => [p.lat, p.lng])
     places.forEach((p) =>
       L.marker([p.lat, p.lng], {

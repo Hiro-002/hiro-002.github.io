@@ -2,6 +2,7 @@ import L from 'leaflet'
 import { useEffect, useMemo } from 'react'
 import { AttributionControl, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet'
 import { monthLabel } from '../../lib/format'
+import { ATTRIBUTION, DARK_BASE, DARK_LABELS, MAX_ZOOM } from '../../lib/tiles'
 import { href } from '../../lib/router'
 
 const icon = (cls) => L.divIcon({ className: '', html: `<div class="gold-pin ${cls}"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] })
@@ -23,8 +24,8 @@ export default function PlacesMap({ places, selectedId, onSelect }) {
   return (
     <section className="card relative h-[420px] overflow-hidden sm:h-[520px]">
       <MapContainer center={[30, 20]} zoom={2} minZoom={2} worldCopyJump scrollWheelZoom={false} attributionControl={false} className="absolute inset-0 rounded-[22px]">
-        <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" subdomains="abcd" maxZoom={19}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' />
+        <TileLayer url={DARK_BASE} maxZoom={MAX_ZOOM} attribution={ATTRIBUTION} />
+        <TileLayer url={DARK_LABELS} maxZoom={MAX_ZOOM} />
         <AttributionControl prefix={false} position="bottomleft" />
         {places.map((p) => (
           <Marker key={p.id} position={[p.lat, p.lng]} zIndexOffset={p.id === selectedId ? 1000 : 0}

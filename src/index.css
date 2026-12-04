@@ -155,6 +155,7 @@
 
 /* Leaflet, dark and rounded */
 .leaflet-container { background: #0b0c10; font-family: var(--font-sans); }
+.leaflet-tile-pane { filter: brightness(0.78) contrast(1.08); }
 .leaflet-control-zoom { border: 0 !important; box-shadow: none !important; display: flex; gap: 6px; }
 .leaflet-control-zoom a {
   width: 40px !important; height: 40px !important; line-height: 40px !important; border-radius: 12px !important;
