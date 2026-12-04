@@ -4,10 +4,10 @@ import { useEffect, useRef } from 'react'
  * Barely-visible water surface behind the whole site.
  * A low-resolution height-field simulation drawn to a small canvas that the
  * browser scales up (the blur reads as liquid). Touch, click and drag make
- * ripples; a soft drop falls now and then so the surface feels alive.
+ * ripples. Only runs while the water is moving, and stops as soon as it settles.
  * Sleeps when calm, pauses in background tabs, off for reduced motion.
  */
-const CELL = 12 // css px per simulation cell
+const CELL = 14 // css px per simulation cell
 const DAMPING = 0.975
 const STRENGTH = 0.04 // max alpha of highlights: keep it subtle
 
@@ -18,7 +18,7 @@ export default function WaterBackground() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const canvas = ref.current
     const ctx = canvas.getContext('2d', { alpha: true })
-    let w, h, a, b, img, raf = 0, running = false, calmFrames = 0, ambientTimer
+    let w, h, a, b, img, raf = 0, running = false, calmFrames = 0
 
     function alloc() {
       w = Math.max(16, Math.ceil(window.innerWidth / CELL))
@@ -68,8 +68,7 @@ export default function WaterBackground() {
             d[o] = 214; d[o + 1] = 204; d[o + 2] = 255 // lavender highlight
             d[o + 3] = Math.min(255 * STRENGTH, s * 0.9)
           } else {
-            d[o] = 0; d[o + 1] = 0; d[o + 2] = 0
-            d[o + 3] = Math.min(255 * STRENGTH * 0.35, -s * 0.25)
+            d[o + 3] = 0
           }
         }
       }
@@ -112,22 +111,13 @@ export default function WaterBackground() {
       drop(e.clientX, e.clientY, e.pointerType === 'mouse' ? 50 : 120, 3)
     }
 
-    function ambient() {
-      ambientTimer = setTimeout(() => {
-        if (!document.hidden) drop(Math.random() * window.innerWidth, Math.random() * window.innerHeight, 120, 3)
-        ambient()
-      }, 4500 + Math.random() * 5000)
-    }
-
     alloc()
-    ambient()
     const onResize = () => alloc()
     window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('pointermove', onMove, { passive: true })
     window.addEventListener('resize', onResize)
     return () => {
       cancelAnimationFrame(raf)
-      clearTimeout(ambientTimer)
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('resize', onResize)
@@ -139,7 +129,7 @@ export default function WaterBackground() {
       ref={ref}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
-      style={{ filter: 'blur(10px)' }}
+      style={{ imageRendering: 'auto' }}
     />
   )
 }

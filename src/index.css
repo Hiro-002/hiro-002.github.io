@@ -48,9 +48,7 @@
 @layer components {
   .card {
     position: relative;
-    background: linear-gradient(180deg, rgb(24 24 32 / 0.82) 0%, rgb(13 13 18 / 0.88) 100%);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: linear-gradient(180deg, rgb(24 24 32 / 0.9) 0%, rgb(13 13 18 / 0.94) 100%);
     border: 1px solid rgb(255 255 255 / 0.08);
     border-radius: 20px;
     box-shadow:
@@ -62,8 +60,8 @@
     background: rgb(17 17 23 / 0.66);
     backdrop-filter: blur(20px) saturate(140%);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
-    border: 1px solid rgb(255 255 255 / 0.08);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 24px 48px -16px rgb(0 0 0 / 0.95);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 24px 48px -16px rgb(0 0 0 / 0.95);
   }
   .well { background: var(--color-well); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6); }
   .lbl {
@@ -100,13 +98,17 @@
   }
   .btn-dark:hover { background: #262b36; }
   .btn-dark:active { transform: scale(0.98); }
-  .seg { display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; }
+  .seg { display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); }
+  .seg.well { background: rgb(255 255 255 / 0.035); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 10px 24px -12px rgb(0 0 0 / 0.9); }
   .seg > * { position: relative; overflow: hidden; padding: 9px 18px; border-radius: 999px; font-size: 14px; color: var(--color-slate); transition: color 0.2s, background 0.2s; white-space: nowrap; }
   .seg > *:hover { color: var(--color-bone); }
   .seg > [aria-current='page'], .seg > [aria-selected='true'] {
     color: var(--color-bone); background: var(--color-coal-2);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 4px 10px rgb(0 0 0 / 0.5);
   }
+  .seg-fill { display: flex; width: 100%; }
+  .seg-fill > * { flex: 1 1 0; text-align: center; padding-left: 8px; padding-right: 8px; }
+  @media (min-width: 640px) { .seg-fill { display: inline-flex; width: auto; } .seg-fill > * { flex: none; padding-left: 18px; padding-right: 18px; } }
   .field {
     width: 100%; background: var(--color-well); border: 1px solid rgb(255 255 255 / 0.08);
     border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--color-bone);
@@ -122,27 +124,34 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-/* Aurora glow behind the hero: slow side-to-side splash */
-.aurora { position: absolute; inset: 0 0 auto 0; height: 980px; overflow: hidden; pointer-events: none; z-index: 1; }
-.aurora .blob { position: absolute; filter: blur(80px); mix-blend-mode: screen; will-change: transform, border-radius; }
-.aurora .b1 { width: 640px; height: 440px; left: 50%; top: -80px; margin-left: -460px; background: #6a2cff; opacity: 0.6;
-  animation: sway1 26s ease-in-out infinite alternate, morph 14s ease-in-out infinite alternate; }
-.aurora .b2 { width: 520px; height: 400px; left: 50%; top: 20px; margin-left: -60px; background: #c03cff; opacity: 0.45;
-  animation: sway2 32s ease-in-out infinite alternate, morph 17s ease-in-out infinite alternate-reverse; }
-.aurora .b3 { width: 560px; height: 320px; left: 50%; top: 210px; margin-left: -320px; background: #2f5bff; opacity: 0.4;
-  animation: sway3 38s ease-in-out infinite alternate, morph 20s ease-in-out infinite alternate; }
-.aurora .fade { position: absolute; inset: auto 0 0 0; height: 420px; background: linear-gradient(180deg, rgb(5 5 7 / 0), var(--color-ink)); }
-@keyframes sway1 { 0% { transform: translateX(-200px) scale(1); } 50% { transform: translateX(160px) translateY(40px) scale(1.12); } 100% { transform: translateX(260px) scale(0.95); } }
-@keyframes sway2 { 0% { transform: translateX(240px) scale(0.95); } 50% { transform: translateX(-180px) translateY(50px) scale(1.1); } 100% { transform: translateX(-260px) scale(1); } }
-@keyframes sway3 { 0% { transform: translateX(-160px); } 50% { transform: translateX(220px) translateY(-30px) scale(1.15); } 100% { transform: translateX(-60px) scale(0.9); } }
-@keyframes morph {
-  0% { border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; }
-  50% { border-radius: 62% 38% 35% 65% / 58% 62% 38% 42%; }
-  100% { border-radius: 35% 65% 55% 45% / 38% 55% 45% 62%; }
+/* Aurora glow behind the hero: slow side-to-side splash.
+   Blobs are soft radial gradients (no blur filter, no blend modes) and move
+   with transform only, so the GPU just slides pre-drawn layers: cheap on phones.
+   The container fades out with a mask, so there's no visible edge. */
+.aurora {
+  position: absolute; inset: 0 0 auto 0; height: 1100px; overflow: hidden; pointer-events: none; z-index: 1;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
 }
+.aurora .blob { position: absolute; border-radius: 50%; will-change: transform; }
+.aurora .b1 { width: 1000px; height: 760px; left: 50%; top: -260px; margin-left: -700px;
+  background: radial-gradient(closest-side, rgb(106 44 255 / 0.62), rgb(106 44 255 / 0.25) 55%, transparent);
+  animation: sway1 26s ease-in-out infinite alternate; }
+.aurora .b2 { width: 860px; height: 700px; left: 50%; top: -160px; margin-left: -160px;
+  background: radial-gradient(closest-side, rgb(192 60 255 / 0.5), rgb(192 60 255 / 0.18) 55%, transparent);
+  animation: sway2 32s ease-in-out infinite alternate; }
+.aurora .b3 { width: 900px; height: 560px; left: 50%; top: 80px; margin-left: -520px;
+  background: radial-gradient(closest-side, rgb(47 91 255 / 0.42), rgb(47 91 255 / 0.14) 55%, transparent);
+  animation: sway3 38s ease-in-out infinite alternate; }
+.aurora.paused .blob { animation-play-state: paused; }
+@keyframes sway1 { 0% { transform: translate3d(-200px, 0, 0) scale(1) rotate(0deg); } 50% { transform: translate3d(160px, 40px, 0) scale(1.12, 0.94) rotate(8deg); } 100% { transform: translate3d(260px, 0, 0) scale(0.95, 1.06) rotate(-6deg); } }
+@keyframes sway2 { 0% { transform: translate3d(240px, 0, 0) scale(0.95); } 50% { transform: translate3d(-180px, 50px, 0) scale(1.1, 0.92) rotate(-10deg); } 100% { transform: translate3d(-260px, 0, 0) scale(1) rotate(6deg); } }
+@keyframes sway3 { 0% { transform: translate3d(-160px, 0, 0); } 50% { transform: translate3d(220px, -30px, 0) scale(1.15, 0.9) rotate(12deg); } 100% { transform: translate3d(-60px, 0, 0) scale(0.9); } }
 @media (max-width: 640px) {
-  .aurora { height: 720px; } .aurora .blob { filter: blur(60px); }
-  .aurora .b1 { width: 380px; height: 320px; margin-left: -260px; } .aurora .b2 { width: 320px; height: 280px; margin-left: -60px; } .aurora .b3 { width: 360px; height: 240px; margin-left: -180px; }
+  .aurora { height: 760px; }
+  .aurora .b1 { width: 560px; height: 460px; margin-left: -380px; top: -160px; }
+  .aurora .b2 { width: 480px; height: 420px; margin-left: -100px; top: -100px; }
+  .aurora .b3 { width: 520px; height: 340px; margin-left: -280px; top: 60px; }
 }
 
 /* Touch ripple for buttons (see fx/useButtonRipples.js) */

@@ -208,8 +208,8 @@ export default function Home({ posts, places, links }) {
       <section className="flex flex-col gap-8">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <h2 className="display text-[44px] leading-none">Journal<span className="grad-text">.</span></h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="seg well no-scrollbar max-w-full overflow-x-auto" role="tablist">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="seg seg-fill well max-sm:[&>*]:!text-[13px] max-sm:[&>*]:!px-1" role="tablist">
               {['All', ...POST_TAGS].map((t) => (
                 <button key={t} role="tab" aria-selected={tag === t} onClick={() => setTag(t)}>{t}</button>
               ))}

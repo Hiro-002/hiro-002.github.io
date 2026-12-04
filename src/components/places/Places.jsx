@@ -35,7 +35,7 @@ export default function Places({ places }) {
 
       <PlacesMap places={places.items} selectedId={selectedId} onSelect={setSelectedId} />
 
-      <div className="seg well no-scrollbar self-start overflow-x-auto" role="tablist">
+      <div className="seg seg-fill well sm:self-start" role="tablist">
         {['All', ...PLACE_STATUSES].map((s) => (
           <button key={s} role="tab" aria-selected={filter === s} onClick={() => setFilter(s)}>
             {s} · {s === 'All' ? places.items.length : places.items.filter((p) => p.status === s).length}
