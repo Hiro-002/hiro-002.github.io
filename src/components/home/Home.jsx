@@ -5,6 +5,7 @@ import { daysUntil, domainOf, monthLabel, normalizeUrl, shortDate, today } from 
 import { useOwner } from '../../lib/owner'
 import { href } from '../../lib/router'
 import MiniMap from './MiniMap'
+import NowCard from './NowCard'
 
 function StatusPill() {
   return (
@@ -17,24 +18,6 @@ function StatusPill() {
         {profile.city} · {profile.status}
       </span>
     </span>
-  )
-}
-
-function Ring({ value, size = 150 }) {
-  const inner = size - 18
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full shadow-[0_20px_40px_-12px_rgba(0,0,0,.9)]"
-      style={{ width: size, height: size, background: `conic-gradient(#8b6dff 0%, #c04bff ${value}%, #1d1d26 ${value}% 100%)` }}
-    >
-      <div
-        className="flex flex-col items-center justify-center rounded-full shadow-[inset_0_2px_8px_rgba(0,0,0,.8)]"
-        style={{ width: inner, height: inner, background: 'linear-gradient(180deg,#16161d,#0b0b10)' }}
-      >
-        <span className="display leading-none" style={{ fontSize: size * 0.29 }}>{value}%</span>
-        <span className="lbl !text-[10px]">{profile.focus.label}</span>
-      </div>
-    </div>
   )
 }
 
@@ -153,22 +136,7 @@ export default function Home({ posts, places, links }) {
       </section>
 
       <section className="flex flex-wrap gap-5">
-        <article
-          id="now"
-          className={`card flex min-h-[260px] flex-[2_1_520px] flex-wrap items-center justify-between gap-8 p-8 transition-shadow duration-700 sm:p-9 ${
-            glow ? '!shadow-[0_0_0_1px_rgba(243,244,246,.5),0_40px_80px_-30px_rgba(0,0,0,.9)]' : ''
-          }`}
-        >
-          <div className="flex max-w-sm flex-col gap-3.5">
-            <span className="lbl">Now</span>
-            <h2 className="display text-[30px] leading-[1.1] sm:text-[34px]">
-              {profile.focus.title}
-              <br />
-              <span className="grad-text">{profile.focus.sub}</span>
-            </h2>
-          </div>
-          <Ring value={profile.focus.progress} />
-        </article>
+        <NowCard glow={glow} />
 
         {next && (
           <a href={href.place(next.id)} data-ripple className="card flex min-h-[260px] flex-[1_1_300px] flex-col justify-between p-8 transition-transform hover:-translate-y-0.5">
