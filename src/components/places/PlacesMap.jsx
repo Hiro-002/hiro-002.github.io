@@ -23,7 +23,7 @@ export default function PlacesMap({ places, selectedId, onSelect }) {
   const selected = useMemo(() => places.find((p) => p.id === selectedId), [places, selectedId])
   return (
     <section className="card relative h-[420px] overflow-hidden sm:h-[520px]">
-      <MapContainer center={[30, 20]} zoom={2} minZoom={2} worldCopyJump scrollWheelZoom={false} attributionControl={false} className="absolute inset-0 rounded-[22px]">
+      <MapContainer center={[30, 20]} zoom={2} minZoom={2} worldCopyJump scrollWheelZoom wheelPxPerZoomLevel={90} zoomSnap={0.5} attributionControl={false} className="absolute inset-0 rounded-[22px]">
         <TileLayer url={DARK_BASE} maxZoom={MAX_ZOOM} attribution={ATTRIBUTION} />
         <TileLayer url={DARK_LABELS} maxZoom={MAX_ZOOM} />
         <AttributionControl prefix={false} position="bottomleft" />

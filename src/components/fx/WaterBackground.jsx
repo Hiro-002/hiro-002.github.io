@@ -7,9 +7,9 @@ import { useEffect, useRef } from 'react'
  * ripples; a soft drop falls now and then so the surface feels alive.
  * Sleeps when calm, pauses in background tabs, off for reduced motion.
  */
-const CELL = 8 // css px per simulation cell
-const DAMPING = 0.982
-const STRENGTH = 0.05 // max alpha of highlights: keep it subtle
+const CELL = 12 // css px per simulation cell
+const DAMPING = 0.975
+const STRENGTH = 0.04 // max alpha of highlights: keep it subtle
 
 export default function WaterBackground() {
   const ref = useRef(null)
@@ -76,11 +76,17 @@ export default function WaterBackground() {
       ctx.putImageData(img, 0, 0)
     }
 
+    let frame = 0
     function loop() {
+      // Advance the water only every 3rd frame (~20 steps/s): slow, lazy waves.
+      if (frame++ % 3 !== 0) {
+        raf = requestAnimationFrame(loop)
+        return
+      }
       const e = step()
       draw()
       calmFrames = e < 0.02 ? calmFrames + 1 : 0
-      if (calmFrames > 30) {
+      if (calmFrames > 20) {
         running = false
         ctx.clearRect(0, 0, w, h)
         a.fill(0); b.fill(0)
@@ -133,7 +139,7 @@ export default function WaterBackground() {
       ref={ref}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
-      style={{ filter: 'blur(6px)' }}
+      style={{ filter: 'blur(10px)' }}
     />
   )
 }

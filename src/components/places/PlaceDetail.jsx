@@ -1,17 +1,19 @@
-import { ArrowUpRight, MapPin, Plus, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Loader2, MapPin, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PLACE_STATUSES } from '../../data/initialData'
 import { domainOf, monthLabel, normalizeUrl, uid } from '../../lib/format'
 import { useOwner } from '../../lib/owner'
 import { fetchPreview } from '../../lib/preview'
+import { directionsUrl, langName, searchLocation, toEnglish } from '../../lib/geo'
 import { href } from '../../lib/router'
 import JoinPanel from './JoinPanel'
 
-function LinkRow({ link, onRemove }) {
-  const isMaps = /maps\.google|google\.[a-z.]+\/maps/.test(link.url)
+function LinkRow({ link, place, onRemove }) {
+  const isMaps = link.title === 'Directions' || link.url === 'directions' || /maps\.google|google\.[a-z.]+\/maps/.test(link.url)
+  const url = isMaps ? directionsUrl(place) : link.url
   return (
     <div className="group relative">
-      <a href={link.url} target="_blank" rel="noreferrer" data-ripple className="flex items-center gap-4 rounded-[14px] px-[18px] py-4 transition-colors hover:bg-white/[.03]">
+      <a href={url} target="_blank" rel="noreferrer" data-ripple className="flex items-center gap-4 rounded-[14px] px-[18px] py-4 transition-colors hover:bg-white/[.03]">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#1E2330]">
           {isMaps ? (
             <MapPin size={16} strokeWidth={1.8} />
@@ -34,6 +36,32 @@ function LinkRow({ link, onRemove }) {
   )
 }
 
+function MovePin({ place, update }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState(place.name)
+  const [res, setRes] = useState([])
+  const [busy, setBusy] = useState(false)
+  async function find() {
+    setBusy(true)
+    try { setRes(await searchLocation(q)) } catch { setRes([]) }
+    setBusy(false)
+  }
+  if (!open) return <button onClick={() => setOpen(true)} className="btn-dark !min-h-10"><MapPin size={14} /> Move pin</button>
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex gap-2">
+        <input className="field !rounded-full !py-2" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && find()} autoFocus />
+        <button onClick={find} className="btn-dark !min-h-10 shrink-0">{busy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Find</button>
+        <button onClick={() => setOpen(false)} className="btn-dark !min-h-10 shrink-0" aria-label="Cancel"><X size={14} /></button>
+      </div>
+      {res.map((r) => (
+        <button key={r.id} onClick={() => { update(place.id, { lat: r.lat, lng: r.lng, mapsName: r.name, country: place.country || r.country }); setOpen(false); setRes([]) }}
+          className="rounded-xl px-3 py-2 text-left text-[13px] text-mist hover:bg-white/[.04]">{r.label}</button>
+      ))}
+    </div>
+  )
+}
+
 export default function PlaceDetail({ id, places }) {
   const { isOwner } = useOwner()
   const place = places.items.find((p) => p.id === id)
@@ -48,6 +76,17 @@ export default function PlaceDetail({ id, places }) {
     fetchPreview(place.website)
       .then((p) => places.update(place.id, { cover: p.image || '', about: place.about || p.description, coverTried: true }))
       .catch(() => places.update(place.id, { coverTried: true }))
+  }, [place, places])
+
+  // Show the About text in English: translate once, keep the original.
+  const translatedFor = useRef(null)
+  useEffect(() => {
+    if (!place || !place.about || place.aboutChecked || translatedFor.current === place.id) return
+    translatedFor.current = place.id
+    toEnglish(place.about).then((r) => {
+      const changed = r.from && r.from !== 'en' && r.text && r.text !== place.about
+      places.update(place.id, changed ? { about: r.text, aboutOriginal: place.about, aboutFrom: r.from, aboutChecked: true } : { aboutChecked: true })
+    })
   }, [place, places])
 
   if (places.loading) return null
@@ -111,6 +150,7 @@ export default function PlaceDetail({ id, places }) {
             ))}
           </div>
           <input type="month" aria-label="Target month" className="field !w-auto !rounded-full !py-2" value={place.month || ''} onChange={(e) => places.update(place.id, { month: e.target.value })} />
+          <MovePin place={place} update={places.update} />
           <button onClick={del} className="btn-dark ml-auto !min-h-10 text-slate"><Trash2 size={14} /> Delete place</button>
         </div>
       )}
@@ -121,6 +161,7 @@ export default function PlaceDetail({ id, places }) {
             <article className="card flex flex-col gap-5 p-8">
               <span className="lbl">About</span>
               {place.about && <p className="text-[18px] leading-relaxed text-mist">{place.about}</p>}
+              {place.aboutFrom && <p className="lbl !text-[10px]">Translated from {langName(place.aboutFrom)}</p>}
               {place.facts?.length > 0 && (
                 <div className="mt-1 grid grid-cols-3 gap-3">
                   {place.facts.map((f) => (
@@ -136,7 +177,7 @@ export default function PlaceDetail({ id, places }) {
 
           <article className="card p-3">
             {links.map((l) => (
-              <LinkRow key={l.id} link={l} onRemove={isOwner ? () => places.update(place.id, { links: links.filter((x) => x.id !== l.id) }) : null} />
+              <LinkRow key={l.id} link={l} place={place} onRemove={isOwner ? () => places.update(place.id, { links: links.filter((x) => x.id !== l.id) }) : null} />
             ))}
             {isOwner &&
               (adding ? (

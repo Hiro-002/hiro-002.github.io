@@ -1,50 +1,87 @@
-import { Loader2, Sparkles } from 'lucide-react'
+import { Check, Languages, Loader2, MapPin, Search, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { CITY_PRESETS, PLACE_STATUSES } from '../../data/initialData'
+import { PLACE_STATUSES } from '../../data/initialData'
 import { domainOf, normalizeUrl, uid } from '../../lib/format'
+import { cleanUrl, langName, searchLocation, toEnglish } from '../../lib/geo'
 import { fetchPreview } from '../../lib/preview'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
 
-const EMPTY = { website: '', name: '', country: '', lat: '', lng: '', status: 'Wish', month: '', note: '', about: '', cover: '' }
+const EMPTY = { website: '', name: '', country: '', lat: null, lng: null, place: '', status: 'Wish', month: '', note: '', about: '', cover: '' }
 
 export default function PlaceForm({ onSave, onClose }) {
   const [f, setF] = useState(EMPTY)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('') // 'fetch' | 'search' | ''
   const [msg, setMsg] = useState('')
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [manual, setManual] = useState(false)
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
-  const lat = parseFloat(f.lat)
-  const lng = parseFloat(f.lng)
-  const ok = f.name.trim() && !isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+  const located = Number.isFinite(f.lat) && Number.isFinite(f.lng)
+  const ok = f.name.trim() && located
+
+  // Tries each term in turn until one finds something.
+  async function findPlaces(q, fallbacks = []) {
+    const term = (q ?? query).trim()
+    if (!term) return
+    setBusy('search')
+    try {
+      let r = await searchLocation(term)
+      for (const alt of fallbacks) {
+        if (r.length) break
+        setQuery(alt)
+        r = await searchLocation(alt)
+      }
+      setResults(r)
+      if (!r.length) setMsg(`No location found for "${term}". Try a city or a shorter name.`)
+    } catch {
+      setMsg('Location search is busy. Try again in a moment.')
+    }
+    setBusy('')
+  }
+
+  function pick(r) {
+    setF((s) => ({ ...s, lat: r.lat, lng: r.lng, country: r.country || s.country, place: r.label, mapsName: r.name, name: s.name || r.name }))
+    setResults([])
+  }
 
   async function pull() {
-    const url = normalizeUrl(f.website)
+    const url = cleanUrl(normalizeUrl(f.website))
     if (!url) return
-    setBusy(true)
+    setBusy('fetch')
     setMsg('')
     try {
       const p = await fetchPreview(url)
-      setF((s) => ({ ...s, website: url, name: s.name || p.title.split(/[|–—-]/)[0].trim(), about: s.about || p.description, cover: p.image || s.cover }))
-      setMsg(p.image ? 'Pulled title, description and cover photo.' : 'Pulled title and description.')
+      const rawName = p.title.split(/[|–—]| - /)[0].trim()
+      const [name, about] = await Promise.all([toEnglish(rawName), toEnglish(p.description)])
+      const translated = about.from && about.from !== 'en' && about.from !== 'auto' ? langName(about.from) : null
+      setF((s) => ({ ...s, website: url, name: s.name || name.text, about: s.about || about.text, cover: p.image || s.cover }))
+      setMsg(translated ? `Pulled the details and translated them from ${translated}.` : 'Pulled title, description and cover photo.')
+      // Find the location straight away, using the site's own name.
+      const brand = domainOf(url).split('.')[0]
+      setQuery(rawName)
+      findPlaces(rawName, [`${rawName} ${brand}`, brand].filter((x) => x && x !== rawName))
     } catch {
       setMsg("Couldn't read that site. Fill it in by hand.")
     }
-    setBusy(false)
+    setBusy('')
   }
 
-  function preset(e) {
-    const p = CITY_PRESETS.find((c) => c.name === e.target.value)
-    if (p) setF((s) => ({ ...s, name: s.name || p.name, country: p.country, lat: String(p.lat), lng: String(p.lng) }))
+  async function translateAbout() {
+    setBusy('fetch')
+    const r = await toEnglish(f.about)
+    setF((s) => ({ ...s, about: r.text }))
+    setBusy('')
   }
 
   async function submit(e) {
     e.preventDefault()
     if (!ok) return
-    const website = normalizeUrl(f.website)
-    const links = [{ id: uid(), title: 'Directions', url: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` }]
+    const website = f.website.trim() ? cleanUrl(normalizeUrl(f.website)) : ''
+    const links = [{ id: uid(), title: 'Directions', url: 'directions' }]
     if (website) links.unshift({ id: uid(), title: 'Official website', url: website })
     await onSave({
-      name: f.name.trim(), country: f.country.trim(), lat, lng, status: f.status, month: f.month,
+      name: f.name.trim(), mapsName: f.mapsName || '', country: f.country.trim(), lat: f.lat, lng: f.lng, status: f.status, month: f.month,
       note: f.note.trim(), about: f.about.trim(), cover: f.cover, website, facts: [], links, rsvps: [], comments: [],
     })
     onClose()
@@ -55,36 +92,92 @@ export default function PlaceForm({ onSave, onClose }) {
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Website (fills the rest)" className="sm:col-span-2">
           <div className="flex gap-2">
-            <input className="field" value={f.website} onChange={set('website')} placeholder="wieliczka-saltmine.com" />
-            <button type="button" onClick={pull} disabled={!f.website.trim() || busy} className="btn-dark shrink-0 disabled:opacity-40">
-              {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Fetch
+            <input className="field" value={f.website} onChange={set('website')} placeholder="suntago.com" />
+            <button type="button" onClick={pull} disabled={!f.website.trim() || !!busy} className="btn-dark shrink-0 disabled:opacity-40">
+              {busy === 'fetch' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Fetch
             </button>
           </div>
           {msg && <span className="text-[13px] text-slate">{msg}</span>}
         </Field>
+
         {f.cover && (
           <div className="relative h-36 overflow-hidden rounded-2xl sm:col-span-2">
             <img src={f.cover} alt="" className="h-full w-full object-cover" />
             <span className="lbl absolute left-3 top-3 rounded-md bg-ink/70 px-2 py-1">From {domainOf(f.website)}</span>
           </div>
         )}
-        <Field label="Name"><input className="field" value={f.name} onChange={set('name')} placeholder="Wieliczka Salt Mine" /></Field>
-        <Field label="Quick location">
-          <select className="field" defaultValue="" onChange={preset}>
-            <option value="" disabled>Pick a city…</option>
-            {CITY_PRESETS.map((c) => <option key={c.name}>{c.name}</option>)}
-          </select>
+
+        <Field label="Name" className="sm:col-span-2">
+          <input className="field" value={f.name} onChange={set('name')} placeholder="Suntago Water World" />
         </Field>
-        <Field label="Latitude"><input className="field font-mono" inputMode="decimal" value={f.lat} onChange={set('lat')} placeholder="49.98" /></Field>
-        <Field label="Longitude"><input className="field font-mono" inputMode="decimal" value={f.lng} onChange={set('lng')} placeholder="20.05" /></Field>
+
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <span className="lbl">Location (for the map pin and directions)</span>
+          {located ? (
+            <div className="well flex items-center gap-3 rounded-xl px-4 py-3">
+              <MapPin size={16} className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1 truncate text-[14px]">{f.place || `${f.lat.toFixed(4)}, ${f.lng.toFixed(4)}`}</span>
+              <Check size={16} className="shrink-0 text-mist" />
+              <button type="button" onClick={() => setF((s) => ({ ...s, lat: null, lng: null, place: '', mapsName: '' }))} className="text-[13px] text-slate hover:text-bone">Change</button>
+            </div>
+          ) : (
+            <>
+              <div className="flex gap-2">
+                <input
+                  className="field"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), findPlaces())}
+                  placeholder="Search a place, e.g. Suntago Wodny Świat"
+                />
+                <button type="button" onClick={() => findPlaces()} disabled={!query.trim() || !!busy} className="btn-dark shrink-0 disabled:opacity-40">
+                  {busy === 'search' ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Find
+                </button>
+              </div>
+              {results.length > 0 && (
+                <ul className="well overflow-hidden rounded-xl">
+                  {results.map((r) => (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => pick(r)} data-ripple className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-white/[.04]">
+                        <MapPin size={15} className="mt-0.5 shrink-0 text-slate" />
+                        <span className="min-w-0">
+                          <span className="block text-[14px]">{r.name}</span>
+                          <span className="block truncate text-[12px] text-slate">{r.label}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button type="button" onClick={() => setManual((m) => !m)} className="self-start text-[12.5px] text-slate underline-offset-4 hover:text-bone hover:underline">
+                {manual ? 'Hide coordinates' : 'Or enter coordinates by hand'}
+              </button>
+              {manual && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input className="field font-mono" inputMode="decimal" placeholder="Latitude" onChange={(e) => setF((s) => ({ ...s, lat: parseFloat(e.target.value) }))} />
+                  <input className="field font-mono" inputMode="decimal" placeholder="Longitude" onChange={(e) => setF((s) => ({ ...s, lng: parseFloat(e.target.value) }))} />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
         <Field label="Country"><input className="field" value={f.country} onChange={set('country')} placeholder="Poland" /></Field>
         <Field label="Status">
           <select className="field" value={f.status} onChange={set('status')}>{PLACE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
         </Field>
         <Field label="Month (optional)"><input type="month" className="field" value={f.month} onChange={set('month')} /></Field>
-        <Field label="Short note"><input className="field" value={f.note} onChange={set('note')} placeholder="Day trip from Kraków." /></Field>
-        <Field label="About" className="sm:col-span-2"><textarea className="field min-h-20 resize-y" value={f.about} onChange={set('about')} /></Field>
-        <div className="flex justify-end sm:col-span-2">
+        <Field label="Short note"><input className="field" value={f.note} onChange={set('note')} placeholder="Weekend with friends" /></Field>
+        <Field label="About" className="sm:col-span-2">
+          <textarea className="field min-h-20 resize-y" value={f.about} onChange={set('about')} />
+          {f.about.trim() && (
+            <button type="button" onClick={translateAbout} disabled={!!busy} className="inline-flex items-center gap-1.5 self-start text-[12.5px] text-slate hover:text-bone">
+              <Languages size={13} /> Translate to English
+            </button>
+          )}
+        </Field>
+        <div className="flex items-center justify-end gap-4 sm:col-span-2">
+          {!located && f.name.trim() && <span className="text-[13px] text-slate">Pick a location first</span>}
           <button className="btn-primary" disabled={!ok}>Save place</button>
         </div>
       </form>
