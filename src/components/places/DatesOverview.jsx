@@ -29,6 +29,7 @@ export default function DatesOverview({ place, onClose }) {
     [byDate],
   )
   const max = ranked[0]?.total || 1
+  const going = rsvps.filter((r) => r.choice === 'in')
   const months = useMemo(() => [...new Set(Object.keys(byDate).map(monthKey))].sort(), [byDate])
 
   const [month, setMonth] = useState(() => (ranked[0] ? monthKey(ranked[0].date) : place.month || toISO(new Date()).slice(0, 7)))
@@ -111,7 +112,7 @@ export default function DatesOverview({ place, onClose }) {
       {ranked.length > 0 && (
         <div className="flex flex-col gap-2.5">
           <span className="lbl">Most picked</span>
-          {ranked.slice(0, 8).map((d) => (
+          {ranked.slice(0, 6).map((d) => (
             <button key={d.date} type="button" onClick={() => { setPicked(d.date); setMonth(monthKey(d.date)) }} className="grid grid-cols-[92px_1fr_24px] items-center gap-3 text-left">
               <span className="text-[14px]">{dayLabel(d.date)}</span>
               <span className="flex h-2 overflow-hidden rounded-full bg-[#1E2330]">
@@ -128,26 +129,17 @@ export default function DatesOverview({ place, onClose }) {
         </div>
       )}
 
-      {/* Per person */}
-      {rsvps.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className="lbl">Everyone's picks</span>
-          {rsvps.map((r) => (
-            <div key={r.id} className="flex flex-col gap-1.5 border-b border-line py-2.5 last:border-0">
-              <span className="text-[14px]"><span className="font-semibold">{r.name}</span> <span className="lbl ml-1 !text-[10px]">{r.choice === 'in' ? 'In' : 'Maybe'}</span></span>
-              <div className="flex flex-wrap gap-1.5">
-                {(r.dates || []).length ? (
-                  [...r.dates].sort().map((d) => (
-                    <button key={d} type="button" onClick={() => { setPicked(d); setMonth(monthKey(d)) }} className="rounded-lg bg-[#1E2330] px-2 py-0.5 text-[12px] text-mist hover:text-bone">{dayLabel(d)}</button>
-                  ))
-                ) : (
-                  <span className="text-[12px] text-slate">No days picked</span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Who's coming */}
+      <div className="flex flex-col gap-2.5">
+        <span className="lbl">Who's coming · {going.length}</span>
+        {going.length ? (
+          <div className="flex flex-wrap gap-2">
+            {going.map((r) => <span key={r.id} className="rounded-full bg-accent/25 px-3 py-1 text-[14px]">{r.name}</span>)}
+          </div>
+        ) : (
+          <p className="text-[13px] text-slate">Nobody has said I'm in yet</p>
+        )}
+      </div>
     </Modal>
   )
 }
