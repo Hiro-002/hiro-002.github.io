@@ -2,7 +2,7 @@ import { Check, Languages, Loader2, MapPin, Search, Sparkles } from 'lucide-reac
 import { useState } from 'react'
 import { PLACE_STATUSES } from '../../data/initialData'
 import { domainOf, normalizeUrl, uid } from '../../lib/format'
-import { cleanUrl, isMapsUrl, langName, parseMapsUrl, searchLocation, toEnglish } from '../../lib/geo'
+import { cleanUrl, isMapsUrl, langName, parseMapsUrl, placePhoto, searchLocation, toEnglish } from '../../lib/geo'
 import { fetchPreview } from '../../lib/preview'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
@@ -118,13 +118,16 @@ export default function PlaceForm({ onSave, onClose }) {
   async function submit(e) {
     e.preventDefault()
     if (!ok) return
+    setBusy('save')
+    // No photo from the link? Use the place's Wikipedia photo.
+    const cover = f.cover || (await placePhoto(f.name, f.lat, f.lng))
     const website = f.website.trim() ? cleanUrl(normalizeUrl(f.website)) : ''
     const links = [{ id: uid(), title: 'Directions', url: 'directions' }]
     if (website) links.unshift({ id: uid(), title: 'Official website', url: website })
     if (f.mapsUrl) links.unshift({ id: uid(), title: 'Google Maps', url: f.mapsUrl })
     await onSave({
       name: f.name.trim(), mapsName: f.mapsName || '', country: f.country.trim(), lat: f.lat, lng: f.lng, status: f.status, month: f.month,
-      note: f.note.trim(), about: f.about.trim(), cover: f.cover, website, facts: [], links, rsvps: [], comments: [],
+      note: f.note.trim(), about: f.about.trim(), cover, photoTried: true, website, facts: [], links, rsvps: [], comments: [],
     })
     onClose()
   }
@@ -223,7 +226,7 @@ export default function PlaceForm({ onSave, onClose }) {
         </Field>
         <div className="flex items-center justify-end gap-4 sm:col-span-2">
           {!located && f.name.trim() && <span className="text-[13px] text-slate">Pick a location first</span>}
-          <button className="btn-primary" disabled={!ok}>Save place</button>
+          <button className="btn-primary" disabled={!ok || busy === 'save'}>{busy === 'save' ? 'Saving…' : 'Save place'}</button>
         </div>
       </form>
     </Modal>
