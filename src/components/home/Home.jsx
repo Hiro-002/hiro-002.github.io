@@ -163,7 +163,8 @@ export default function Home({ posts, places, links }) {
           </div>
         </a>
 
-        <article className="card flex min-h-[300px] flex-[2_1_520px] flex-col p-3">
+        {sorted.length > 0 && (
+        <article className="card flex flex-[2_1_520px] flex-col self-start p-3">
           {sorted.slice(0, 4).map((p, i) => (
             <a key={p.id} href={`#post-${p.id}`} className={`flex items-center justify-between gap-4 rounded-[14px] px-6 py-[22px] transition-colors hover:bg-white/[.03] ${i === 0 ? 'bg-white/[.025]' : ''}`}>
               <span className="text-[17px]">{p.title}</span>
@@ -171,6 +172,7 @@ export default function Home({ posts, places, links }) {
             </a>
           ))}
         </article>
+        )}
       </section>
 
       <section className="flex flex-col gap-8">
