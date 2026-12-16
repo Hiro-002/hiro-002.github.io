@@ -73,6 +73,8 @@ function check({ data, error }) {
   return data
 }
 
+const queues = {}
+
 const shared = {
   async list(c) {
     const rows = check(await supabase.from('items').select('id,data').eq('collection', c).order('created_at', { ascending: false }))
@@ -83,11 +85,18 @@ const shared = {
     check(await supabase.from('items').insert({ collection: c, id: item.id, data: itemToData(item) }))
     return item
   },
-  async update(c, id, patch) {
-    const row = check(await supabase.from('items').select('data').eq('collection', c).eq('id', id).single())
-    const data = { ...row.data, ...patch }
-    check(await supabase.from('items').update({ data }).eq('collection', c).eq('id', id))
-    return { ...data, id }
+  // Read-merge-write, one at a time per item, so two quick updates
+  // (e.g. cover photo + translation) can't overwrite each other.
+  update(c, id, patch) {
+    const key = `${c}/${id}`
+    const run = (queues[key] || Promise.resolve()).catch(() => {}).then(async () => {
+      const row = check(await supabase.from('items').select('data').eq('collection', c).eq('id', id).single())
+      const data = { ...row.data, ...patch }
+      check(await supabase.from('items').update({ data }).eq('collection', c).eq('id', id))
+      return { ...data, id }
+    })
+    queues[key] = run
+    return run
   },
   async remove(c, id) {
     check(await supabase.from('items').delete().eq('collection', c).eq('id', id))

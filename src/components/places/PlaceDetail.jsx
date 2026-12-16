@@ -4,7 +4,7 @@ import { PLACE_STATUSES } from '../../data/initialData'
 import { domainOf, monthLabel, normalizeUrl, uid } from '../../lib/format'
 import { useOwner } from '../../lib/owner'
 import { fetchPreview } from '../../lib/preview'
-import { directionsUrl, langName, searchLocation, toEnglish } from '../../lib/geo'
+import { directionsUrl, langName, placePhoto, searchLocation, toEnglish } from '../../lib/geo'
 import { href } from '../../lib/router'
 import JoinPanel from './JoinPanel'
 
@@ -69,14 +69,26 @@ export default function PlaceDetail({ id, places }) {
   const [nl, setNl] = useState({ title: '', url: '' })
   const tried = useRef(false)
 
-  // Auto-fill a cover photo (and about text) from the place's website once.
+  // Auto-fill a cover photo once: from the place's website if it has one,
+  // otherwise from its Wikipedia article (free, no daily limit).
   // Only the owner saves it; visitors can't write to the shared database.
   useEffect(() => {
-    if (!isOwner || !place || tried.current || place.cover || !place.website || place.coverTried) return
+    if (!isOwner || !place || tried.current || place.cover || place.photoTried) return
     tried.current = true
-    fetchPreview(place.website)
-      .then((p) => places.update(place.id, { cover: p.image || '', about: place.about || p.description, coverTried: true }))
-      .catch(() => places.update(place.id, { coverTried: true }))
+    ;(async () => {
+      const patch = { coverTried: true, photoTried: true }
+      if (place.website && !place.coverTried) {
+        try {
+          const p = await fetchPreview(place.website)
+          if (p.image) patch.cover = p.image
+          if (!place.about && p.description) patch.about = p.description
+        } catch {
+          /* fall through to Wikipedia */
+        }
+      }
+      if (!patch.cover) patch.cover = await placePhoto(place.name, place.lat, place.lng)
+      places.update(place.id, patch)
+    })()
   }, [isOwner, place, places])
 
   // Show the About text in English: translate once, keep the original.

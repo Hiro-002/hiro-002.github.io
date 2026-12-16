@@ -125,3 +125,37 @@ export function parseMapsUrl(url) {
   if (!name && !coords) return null
   return { name, lat: coords ? lat : null, lng: coords ? lng : null }
 }
+
+/* ---------- Free place photo (Wikipedia / Wikimedia Commons) ---------- */
+
+async function wikiQuery(params) {
+  const qs = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '1600', ...params })
+  const r = await fetch(`https://en.wikipedia.org/w/api.php?${qs}`)
+  const j = await r.json()
+  return Object.values(j.query?.pages || {})
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((p) => p.thumbnail?.source)
+    .filter((src) => src && !/\.svg/i.test(src)) // skip logos, flags and maps
+}
+
+/**
+ * A photo for a place, from its Wikipedia article: by name first, then the
+ * nearest article to its coordinates. Returns '' when nothing fits.
+ * Works without a key and has no daily limit, unlike the link preview.
+ */
+export async function placePhoto(name, lat, lng) {
+  const clean = (name || '').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim()
+  try {
+    if (clean) {
+      const [hit] = await wikiQuery({ generator: 'search', gsrsearch: clean, gsrlimit: '3' })
+      if (hit) return hit
+    }
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      const [hit] = await wikiQuery({ generator: 'geosearch', ggscoord: `${lat}|${lng}`, ggsradius: '10000', ggslimit: '10' })
+      if (hit) return hit
+    }
+  } catch {
+    /* no photo */
+  }
+  return ''
+}
