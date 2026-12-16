@@ -13,7 +13,7 @@ export default function DatesOverview({ place, onClose }) {
   // date -> { in: [names], maybe: [names] }
   const byDate = useMemo(() => {
     const m = {}
-    rsvps.forEach((r) =>
+    rsvps.filter((r) => r.choice === 'in').forEach((r) =>
       (r.dates || []).forEach((d) => {
         m[d] ||= { in: [], maybe: [] }
         m[d][r.choice === 'in' ? 'in' : 'maybe'].push(r.name)
@@ -53,7 +53,7 @@ export default function DatesOverview({ place, onClose }) {
   return (
     <Modal kicker="Best dates" title={<>Who's free<span className="grad-text"> when?</span></>} onClose={onClose} maxWidth={560}>
       <p className="text-[14px] text-slate">
-        {rsvps.length} {rsvps.length === 1 ? 'person' : 'people'} · {ranked.length} day{ranked.length === 1 ? '' : 's'} picked
+        {going.length} coming · {ranked.length} day{ranked.length === 1 ? '' : 's'} picked
         {months.length > 1 && <> · {months.length} months</>}
       </p>
 
@@ -102,8 +102,7 @@ export default function DatesOverview({ place, onClose }) {
         <div className="flex flex-col gap-2">
           <span className="lbl">{dayLabel(picked)}</span>
           <div className="flex flex-wrap gap-2">
-            {sel.in.map((n, i) => <span key={`i${i}`} className="rounded-full bg-accent/25 px-3 py-1 text-[13px]">{n} · in</span>)}
-            {sel.maybe.map((n, i) => <span key={`m${i}`} className="rounded-full border border-white/10 px-3 py-1 text-[13px] text-slate">{n} · maybe</span>)}
+            {sel.in.map((n, i) => <span key={`i${i}`} className="rounded-full bg-accent/25 px-3 py-1 text-[13px]">{n}</span>)}
           </div>
         </div>
       )}
@@ -117,15 +116,10 @@ export default function DatesOverview({ place, onClose }) {
               <span className="text-[14px]">{dayLabel(d.date)}</span>
               <span className="flex h-2 overflow-hidden rounded-full bg-[#1E2330]">
                 <span className="h-full bg-bone" style={{ width: `${(d.in.length / max) * 100}%` }} />
-                <span className="h-full bg-slate/60" style={{ width: `${(d.maybe.length / max) * 100}%` }} />
               </span>
               <span className="text-right font-mono text-[12px] text-mist">{d.total}</span>
             </button>
           ))}
-          <div className="flex gap-4">
-            <span className="lbl flex items-center gap-1.5 !text-[10px]"><span className="h-2 w-3 rounded bg-bone" /> In</span>
-            <span className="lbl flex items-center gap-1.5 !text-[10px]"><span className="h-2 w-3 rounded bg-slate/60" /> Maybe</span>
-          </div>
         </div>
       )}
 
