@@ -6,18 +6,31 @@ export function useCollection(collection) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
 
+  const [version, setVersion] = useState(0)
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
+
   useEffect(() => {
     let alive = true
-    storage.list(collection).then((data) => {
-      if (alive) {
-        setItems(data)
-        setLoading(false)
-      }
-    })
+    storage
+      .list(collection)
+      .then((data) => alive && setItems(data))
+      .catch((e) => console.error(`Could not load ${collection}`, e))
+      .finally(() => alive && setLoading(false))
     return () => {
       alive = false
     }
-  }, [collection])
+  }, [collection, version])
+
+  // Reload when you come back to the tab, so other people's changes show up.
+  useEffect(() => {
+    const onFocus = () => document.visibilityState === 'visible' && reload()
+    document.addEventListener('visibilitychange', onFocus)
+    window.addEventListener('mirzo-hub:reload', reload)
+    return () => {
+      document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('mirzo-hub:reload', reload)
+    }
+  }, [reload])
 
   const create = useCallback(
     async (data) => {
@@ -45,5 +58,11 @@ export function useCollection(collection) {
     [collection],
   )
 
-  return { items, loading, create, update, remove }
+  // Place-only visitor actions (join, leave, comment).
+  const patchLocal = (id, patch) => setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
+  const rsvp = useCallback(async (placeId, r) => patchLocal(placeId, { rsvps: await storage.rsvp(placeId, r) }), [])
+  const unrsvp = useCallback(async (placeId, rid) => patchLocal(placeId, { rsvps: await storage.unrsvp(placeId, rid) }), [])
+  const comment = useCallback(async (placeId, c) => patchLocal(placeId, { comments: await storage.comment(placeId, c) }), [])
+
+  return { items, loading, create, update, remove, reload, rsvp, unrsvp, comment }
 }

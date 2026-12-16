@@ -70,24 +70,25 @@ export default function PlaceDetail({ id, places }) {
   const tried = useRef(false)
 
   // Auto-fill a cover photo (and about text) from the place's website once.
+  // Only the owner saves it; visitors can't write to the shared database.
   useEffect(() => {
-    if (!place || tried.current || place.cover || !place.website || place.coverTried) return
+    if (!isOwner || !place || tried.current || place.cover || !place.website || place.coverTried) return
     tried.current = true
     fetchPreview(place.website)
       .then((p) => places.update(place.id, { cover: p.image || '', about: place.about || p.description, coverTried: true }))
       .catch(() => places.update(place.id, { coverTried: true }))
-  }, [place, places])
+  }, [isOwner, place, places])
 
   // Show the About text in English: translate once, keep the original.
   const translatedFor = useRef(null)
   useEffect(() => {
-    if (!place || !place.about || place.aboutChecked || translatedFor.current === place.id) return
+    if (!isOwner || !place || !place.about || place.aboutChecked || translatedFor.current === place.id) return
     translatedFor.current = place.id
     toEnglish(place.about).then((r) => {
       const changed = r.from && r.from !== 'en' && r.text && r.text !== place.about
       places.update(place.id, changed ? { about: r.text, aboutOriginal: place.about, aboutFrom: r.from, aboutChecked: true } : { aboutChecked: true })
     })
-  }, [place, places])
+  }, [isOwner, place, places])
 
   if (places.loading) return null
   if (!place)
@@ -196,7 +197,7 @@ export default function PlaceDetail({ id, places }) {
           </article>
         </div>
 
-        <JoinPanel place={place} update={places.update} />
+        <JoinPanel place={place} update={places.update} rsvp={places.rsvp} unrsvp={places.unrsvp} comment={places.comment} />
       </section>
     </div>
   )

@@ -1,21 +1,9 @@
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { profile } from '../../data/initialData'
 import { useOwner } from '../../lib/owner'
+import { storage } from '../../lib/storage'
 import Modal from '../ui/Modal'
-
-// Stored next to the other collections; swap for Supabase with the rest.
-const KEY = 'mirzo-hub:v2:focus'
-
-function loadFocus() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return { ...profile.focus, ...JSON.parse(raw) }
-  } catch {
-    /* use default */
-  }
-  return { ...profile.focus }
-}
 
 function Ring({ value, label, size = 150 }) {
   const inner = size - 18
@@ -72,12 +60,20 @@ function EditFocus({ focus, onSave, onClose }) {
 
 export default function NowCard({ glow }) {
   const { isOwner } = useOwner()
-  const [focus, setFocus] = useState(loadFocus)
+  const [loaded, setLoaded] = useState(null)
+  const focus = loaded || profile.focus
   const [editing, setEditing] = useState(false)
 
-  function save(next) {
-    localStorage.setItem(KEY, JSON.stringify(next))
-    setFocus(next)
+  useEffect(() => {
+    const load = () => storage.getSetting('focus', profile.focus).then(setLoaded).catch(() => setLoaded(profile.focus))
+    load()
+    window.addEventListener('mirzo-hub:reload', load)
+    return () => window.removeEventListener('mirzo-hub:reload', load)
+  }, [])
+
+  async function save(next) {
+    await storage.setSetting('focus', next)
+    setLoaded(next)
     setEditing(false)
   }
 
@@ -97,7 +93,7 @@ export default function NowCard({ glow }) {
           <Pencil size={14} /> Edit
         </button>
       )}
-      <div className="flex max-w-sm flex-col gap-3.5">
+      <div className="flex max-w-sm flex-col gap-3.5 transition-opacity" style={{ opacity: loaded ? 1 : 0 }}>
         <span className="lbl">Now</span>
         <h2 className="display text-[30px] leading-[1.1] sm:text-[34px]">
           {focus.title}
@@ -109,7 +105,9 @@ export default function NowCard({ glow }) {
           )}
         </h2>
       </div>
-      <Ring value={focus.progress} label={focus.label} />
+      <div className="transition-opacity" style={{ opacity: loaded ? 1 : 0 }}>
+        <Ring value={focus.progress} label={focus.label} />
+      </div>
       {editing && <EditFocus focus={focus} onSave={save} onClose={() => setEditing(false)} />}
     </article>
   )
