@@ -11,6 +11,11 @@ create table if not exists public.items (
 
 alter table public.items enable row level security;
 
+-- Let the website reach the table (the rules below still decide who can do what).
+grant usage on schema public to anon, authenticated;
+grant select on public.items to anon;
+grant select, insert, update, delete on public.items to authenticated;
+
 -- Anyone can read the site.
 drop policy if exists "anyone can read" on public.items;
 create policy "anyone can read" on public.items for select using (true);
