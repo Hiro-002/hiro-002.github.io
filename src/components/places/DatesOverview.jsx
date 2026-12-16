@@ -30,6 +30,7 @@ export default function DatesOverview({ place, onClose }) {
   )
   const max = ranked[0]?.total || 1
   const going = rsvps.filter((r) => r.choice === 'in')
+  const cant = rsvps.filter((r) => r.choice !== 'in')
   const months = useMemo(() => [...new Set(Object.keys(byDate).map(monthKey))].sort(), [byDate])
 
   const [month, setMonth] = useState(() => (ranked[0] ? monthKey(ranked[0].date) : place.month || toISO(new Date()).slice(0, 7)))
@@ -97,6 +98,26 @@ export default function DatesOverview({ place, onClose }) {
         </div>
       </div>
 
+      {/* Who's coming / who can't */}
+      <div className="flex flex-col gap-2.5">
+        <span className="lbl">Who's coming · {going.length}</span>
+        {going.length ? (
+          <div className="flex flex-wrap gap-2">
+            {going.map((r) => <span key={r.id} className="rounded-full bg-accent/25 px-3 py-1 text-[14px]">{r.name}</span>)}
+          </div>
+        ) : (
+          <p className="text-[13px] text-slate">Nobody has said I'm in yet</p>
+        )}
+      </div>
+      {cant.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <span className="lbl">Can't make it · {cant.length}</span>
+          <div className="flex flex-wrap gap-2">
+            {cant.map((r) => <span key={r.id} className="rounded-full border border-white/10 px-3 py-1 text-[14px] text-slate">{r.name}</span>)}
+          </div>
+        </div>
+      )}
+
       {/* Selected day */}
       {sel && (
         <div className="flex flex-col gap-2">
@@ -123,17 +144,6 @@ export default function DatesOverview({ place, onClose }) {
         </div>
       )}
 
-      {/* Who's coming */}
-      <div className="flex flex-col gap-2.5">
-        <span className="lbl">Who's coming · {going.length}</span>
-        {going.length ? (
-          <div className="flex flex-wrap gap-2">
-            {going.map((r) => <span key={r.id} className="rounded-full bg-accent/25 px-3 py-1 text-[14px]">{r.name}</span>)}
-          </div>
-        ) : (
-          <p className="text-[13px] text-slate">Nobody has said I'm in yet</p>
-        )}
-      </div>
     </Modal>
   )
 }
