@@ -68,3 +68,60 @@ export function directionsUrl(place) {
   if (hasCoords) return `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.country].filter(Boolean).join(', '))}`
 }
+
+/* ---------- Google Maps links ---------- */
+
+const MAPS_HOST = /(^|\.)google\.[a-z.]+$|^maps\.app\.goo\.gl$|^goo\.gl$|^g\.co$/i
+
+/** True for google.com/maps/…, maps.google.…, maps.app.goo.gl/…, goo.gl/maps/… links. */
+export function isMapsUrl(url) {
+  try {
+    const u = new URL(url)
+    if (!MAPS_HOST.test(u.hostname)) return false
+    return u.hostname.startsWith('maps.') || u.pathname.startsWith('/maps') || /goo\.gl$/i.test(u.hostname) || u.hostname === 'g.co'
+  } catch {
+    return false
+  }
+}
+
+const num = (s) => (s == null ? NaN : parseFloat(s))
+const okCoords = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+
+/**
+ * Read a place name and coordinates out of a full Google Maps URL.
+ * Returns { name, lat, lng } with whatever it found, or null.
+ */
+export function parseMapsUrl(url) {
+  let u
+  try {
+    u = new URL(url)
+  } catch {
+    return null
+  }
+  // EU cookie wall: consent.google.com/?continue=<the real maps url>
+  if (/^consent\./.test(u.hostname) && u.searchParams.get('continue')) return parseMapsUrl(u.searchParams.get('continue'))
+  const path = decodeURIComponent(u.pathname.replace(/\+/g, ' '))
+  let name = path.match(/\/maps\/place\/([^/]+)/)?.[1] || ''
+  // The pin itself: !3d<lat>!4d<lng> (more exact than the camera @lat,lng).
+  let m = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+  let lat = num(m?.[1])
+  let lng = num(m?.[2])
+  if (!okCoords(lat, lng)) {
+    m = path.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+    lat = num(m?.[1])
+    lng = num(m?.[2])
+  }
+  const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('destination') || u.searchParams.get('ll')
+  if (q) {
+    const c = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/)
+    if (c && !okCoords(lat, lng)) {
+      lat = num(c[1])
+      lng = num(c[2])
+    } else if (!c && !name) name = q
+  }
+  if (!name && /\/maps\/search\/([^/@]+)/.test(path)) name = path.match(/\/maps\/search\/([^/@]+)/)[1]
+  name = name.trim()
+  const coords = okCoords(lat, lng)
+  if (!name && !coords) return null
+  return { name, lat: coords ? lat : null, lng: coords ? lng : null }
+}
