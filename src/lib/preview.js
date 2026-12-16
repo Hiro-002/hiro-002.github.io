@@ -8,6 +8,7 @@ export async function fetchPreview(url) {
   const { status, data } = await res.json()
   if (status !== 'success') throw new Error('Preview failed')
   return {
+    url: data.url || url,
     title: data.title || '',
     description: data.description || '',
     image: data.image?.url || '',

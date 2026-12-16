@@ -2,7 +2,7 @@ import { Check, Languages, Loader2, MapPin, Search, Sparkles } from 'lucide-reac
 import { useState } from 'react'
 import { PLACE_STATUSES } from '../../data/initialData'
 import { domainOf, normalizeUrl, uid } from '../../lib/format'
-import { cleanUrl, langName, searchLocation, toEnglish } from '../../lib/geo'
+import { cleanUrl, isMapsUrl, langName, parseMapsUrl, searchLocation, toEnglish } from '../../lib/geo'
 import { fetchPreview } from '../../lib/preview'
 import Field from '../ui/Field'
 import Modal from '../ui/Modal'
@@ -24,6 +24,7 @@ export default function PlaceForm({ onSave, onClose }) {
   async function findPlaces(q, fallbacks = []) {
     const term = (q ?? query).trim()
     if (!term) return
+    if (isMapsUrl(normalizeUrl(term))) return fromMaps(term)
     setBusy('search')
     try {
       let r = await searchLocation(term)
@@ -45,7 +46,45 @@ export default function PlaceForm({ onSave, onClose }) {
     setResults([])
   }
 
+  // A Google Maps link: take the pin and name from it instead of a website preview.
+  async function fromMaps(raw) {
+    const url = normalizeUrl(raw.trim())
+    setBusy('fetch')
+    setMsg('')
+    let hit = parseMapsUrl(url)
+    if (!hit?.lat) {
+      // Short links (maps.app.goo.gl) have to be opened to see where they point.
+      try {
+        const p = await fetchPreview(url)
+        hit = parseMapsUrl(p.url) || hit
+        if (!hit?.name && p.title) hit = { ...hit, name: p.title.replace(/\s*[-·|]\s*Google Maps\s*$/i, '').trim() }
+      } catch {
+        /* fall back to whatever we have */
+      }
+    }
+    setBusy('')
+    if (!hit) {
+      setMsg("Couldn't read that Maps link. Search the location below instead.")
+      return
+    }
+    const name = hit.name ? (await toEnglish(hit.name)).text : ''
+    setF((s) => ({
+      ...s,
+      website: '',
+      mapsUrl: url,
+      name: s.name || name,
+      ...(hit.lat != null ? { lat: hit.lat, lng: hit.lng, place: name || `${hit.lat.toFixed(4)}, ${hit.lng.toFixed(4)}`, mapsName: hit.name } : {}),
+    }))
+    if (hit.lat != null) setMsg('Got the location from the Google Maps link.')
+    else {
+      setMsg('Found the name in the link. Pick the right location below.')
+      setQuery(name)
+      findPlaces(name)
+    }
+  }
+
   async function pull() {
+    if (isMapsUrl(normalizeUrl(f.website.trim()))) return fromMaps(f.website)
     const url = cleanUrl(normalizeUrl(f.website))
     if (!url) return
     setBusy('fetch')
@@ -80,6 +119,7 @@ export default function PlaceForm({ onSave, onClose }) {
     const website = f.website.trim() ? cleanUrl(normalizeUrl(f.website)) : ''
     const links = [{ id: uid(), title: 'Directions', url: 'directions' }]
     if (website) links.unshift({ id: uid(), title: 'Official website', url: website })
+    if (f.mapsUrl) links.unshift({ id: uid(), title: 'Google Maps', url: f.mapsUrl })
     await onSave({
       name: f.name.trim(), mapsName: f.mapsName || '', country: f.country.trim(), lat: f.lat, lng: f.lng, status: f.status, month: f.month,
       note: f.note.trim(), about: f.about.trim(), cover: f.cover, website, facts: [], links, rsvps: [], comments: [],
@@ -90,9 +130,12 @@ export default function PlaceForm({ onSave, onClose }) {
   return (
     <Modal kicker="New place" title="Where to?" onClose={onClose} maxWidth={620}>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Website (fills the rest)" className="sm:col-span-2">
+        <Field label="Website or Google Maps link (fills the rest)" className="sm:col-span-2">
           <div className="flex gap-2">
-            <input className="field" value={f.website} onChange={set('website')} placeholder="suntago.com" />
+            <input className="field" value={f.website} onChange={set('website')} placeholder="suntago.com or a Google Maps link" onPaste={(e) => {
+              const t = e.clipboardData.getData('text')
+              if (isMapsUrl(normalizeUrl(t.trim()))) { e.preventDefault(); setF((s) => ({ ...s, website: t.trim() })); fromMaps(t) }
+            }} />
             <button type="button" onClick={pull} disabled={!f.website.trim() || !!busy} className="btn-dark shrink-0 disabled:opacity-40">
               {busy === 'fetch' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Fetch
             </button>
