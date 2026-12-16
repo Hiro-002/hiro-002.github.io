@@ -1,7 +1,8 @@
 import { useOwner } from '../../lib/owner'
 
 export default function OwnerToggle() {
-  const { isOwner, setOwner } = useOwner()
+  const { isOwner, setOwner, canOwn } = useOwner()
+  if (!canOwn) return null
   return (
     <button
       role="switch"
