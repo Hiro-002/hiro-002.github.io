@@ -48,7 +48,7 @@ function JoinModal({ place, choice, mine, onSave, onLeave, onClose }) {
   )
 }
 
-export default function JoinPanel({ place, update }) {
+export default function JoinPanel({ place, update, rsvp, unrsvp, comment }) {
   const { isOwner } = useOwner()
   const [modal, setModal] = useState(null) // 'in' | 'maybe' | null
   const [myId, setMyId] = useState(() => localStorage.getItem(meKey(place.id)))
@@ -64,19 +64,16 @@ export default function JoinPanel({ place, update }) {
   const top = best[0]?.votes || 1
 
   async function save({ name, dates, choice }) {
-    let next
-    if (mine) next = rsvps.map((r) => (r.id === mine.id ? { ...r, name, dates, choice } : r))
-    else {
-      const id = uid()
-      next = [...rsvps, { id, name, dates, choice }]
+    const id = mine?.id || uid()
+    await rsvp(place.id, { id, name, dates, choice })
+    if (!mine) {
       localStorage.setItem(meKey(place.id), id)
       setMyId(id)
     }
-    await update(place.id, { rsvps: next })
     setModal(null)
   }
   async function leave() {
-    await update(place.id, { rsvps: rsvps.filter((r) => r.id !== myId) })
+    await unrsvp(place.id, myId)
     localStorage.removeItem(meKey(place.id))
     setMyId(null)
     setModal(null)
@@ -86,7 +83,7 @@ export default function JoinPanel({ place, update }) {
     if (!cname.trim() || !text.trim()) return
     localStorage.setItem('mirzo-hub:name', cname.trim())
     const tag = mine ? (mine.choice === 'in' ? 'In' : 'Maybe') : 'Comment'
-    await update(place.id, { comments: [{ id: uid(), name: cname.trim(), tag, text: text.trim() }, ...comments] })
+    await comment(place.id, { id: uid(), name: cname.trim(), tag, text: text.trim() })
     setText('')
   }
 
