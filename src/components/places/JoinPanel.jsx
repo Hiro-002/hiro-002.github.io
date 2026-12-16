@@ -4,12 +4,14 @@ import { dayLabel, tallyDates, uid } from '../../lib/format'
 import { useOwner } from '../../lib/owner'
 import Modal from '../ui/Modal'
 import DatePicker from './DatePicker'
+import DatesOverview from './DatesOverview'
 
 const meKey = (placeId) => `mirzo-hub:me:${placeId}`
 
 function JoinModal({ place, choice, mine, onSave, onLeave, onClose }) {
   const [name, setName] = useState(mine?.name || localStorage.getItem('mirzo-hub:name') || '')
   const [dates, setDates] = useState(mine?.dates || [])
+  const [note, setNote] = useState('')
   const others = useMemo(() => {
     const t = {}
     ;(place.rsvps || []).filter((r) => r.id !== mine?.id).forEach((r) => r.dates.forEach((d) => (t[d] = (t[d] || 0) + 1)))
@@ -27,6 +29,10 @@ function JoinModal({ place, choice, mine, onSave, onLeave, onClose }) {
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kasia" autoFocus={!mine} />
       </label>
       <DatePicker startMonth={place.month} value={dates} onChange={setDates} others={others} />
+      <label className="flex flex-col gap-2">
+        <span className="lbl">Note (optional)</span>
+        <textarea className="field resize-none" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Other weekends work for me too" />
+      </label>
       <div className="flex items-center justify-between gap-3 pt-1">
         {mine ? (
           <button type="button" onClick={onLeave} className="text-[13px] text-slate underline-offset-4 hover:text-bone hover:underline">Remove me</button>
@@ -38,7 +44,7 @@ function JoinModal({ place, choice, mine, onSave, onLeave, onClose }) {
           disabled={!name.trim() || (isIn && !dates.length)}
           onClick={() => {
             localStorage.setItem('mirzo-hub:name', name.trim())
-            onSave({ name: name.trim(), dates, choice })
+            onSave({ name: name.trim(), dates, choice, note: note.trim() })
           }}
         >
           Save my dates
@@ -51,6 +57,7 @@ function JoinModal({ place, choice, mine, onSave, onLeave, onClose }) {
 export default function JoinPanel({ place, update, rsvp, unrsvp, comment }) {
   const { isOwner } = useOwner()
   const [modal, setModal] = useState(null) // 'in' | 'maybe' | null
+  const [overview, setOverview] = useState(false)
   const [myId, setMyId] = useState(() => localStorage.getItem(meKey(place.id)))
   const [text, setText] = useState('')
   const [cname, setCname] = useState(() => localStorage.getItem('mirzo-hub:name') || '')
@@ -63,9 +70,10 @@ export default function JoinPanel({ place, update, rsvp, unrsvp, comment }) {
   const best = tallyDates(rsvps).slice(0, 3)
   const top = best[0]?.votes || 1
 
-  async function save({ name, dates, choice }) {
+  async function save({ name, dates, choice, note }) {
     const id = mine?.id || uid()
     await rsvp(place.id, { id, name, dates, choice })
+    if (note) await comment(place.id, { id: uid(), name, tag: choice === 'in' ? 'In' : 'Maybe', text: note })
     if (!mine) {
       localStorage.setItem(meKey(place.id), id)
       setMyId(id)
@@ -112,19 +120,24 @@ export default function JoinPanel({ place, update, rsvp, unrsvp, comment }) {
       </div>
 
       {best.length > 0 && (
-        <div className="well flex flex-col gap-3 rounded-2xl p-5">
-          <span className="lbl">Best dates so far</span>
+        <button
+          type="button"
+          onClick={() => setOverview(true)}
+          className="well flex flex-col gap-3 rounded-2xl p-5 text-left transition-colors hover:bg-white/[.02]"
+          aria-label="See all picked dates"
+        >
+          <span className="lbl flex w-full items-center justify-between">Best dates so far <span className="!text-mist">See all →</span></span>
           {best.map((b) => (
-            <div key={b.date} className="grid grid-cols-[96px_1fr_20px] items-center gap-3" title={whoFor(b.date)}>
+            <span key={b.date} className="grid w-full grid-cols-[96px_1fr_20px] items-center gap-3" title={whoFor(b.date)}>
               <span className="text-[14px]">{dayLabel(b.date)}</span>
-              <div className="h-1.5 overflow-hidden rounded-full bg-[#1E2330]">
-                <div className="h-full rounded-full bg-bone transition-all duration-500" style={{ width: `${(b.votes / top) * 100}%` }} />
-              </div>
+              <span className="block h-1.5 overflow-hidden rounded-full bg-[#1E2330]">
+                <span className="block h-full rounded-full bg-bone transition-all duration-500" style={{ width: `${(b.votes / top) * 100}%` }} />
+              </span>
               <span className="text-right font-mono text-[12px] text-mist">{b.votes}</span>
-            </div>
+            </span>
           ))}
-          <p className="text-[12.5px] text-slate">{whoFor(best[0].date)}</p>
-        </div>
+          <span className="text-[12.5px] text-slate">{whoFor(best[0].date)}</span>
+        </button>
       )}
 
       <form onSubmit={post} className="flex flex-col gap-2.5">
@@ -154,6 +167,8 @@ export default function JoinPanel({ place, update, rsvp, unrsvp, comment }) {
         ))}
         {comments.length === 0 && <p className="lbl py-5">No messages yet</p>}
       </div>
+
+      {overview && <DatesOverview place={place} onClose={() => setOverview(false)} />}
 
       {modal && (
         <JoinModal place={place} choice={modal} mine={mine} onSave={save} onLeave={leave} onClose={() => setModal(null)} />
