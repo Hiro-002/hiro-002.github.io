@@ -52,15 +52,16 @@ export default function PlaceForm({ onSave, onClose }) {
     setBusy('fetch')
     setMsg('')
     let hit = parseMapsUrl(url)
-    if (!hit?.lat) {
-      // Short links (maps.app.goo.gl) have to be opened to see where they point.
-      try {
-        const p = await fetchPreview(url)
-        hit = parseMapsUrl(p.url) || hit
-        if (!hit?.name && p.title) hit = { ...hit, name: p.title.replace(/\s*[-·|]\s*Google Maps\s*$/i, '').trim() }
-      } catch {
-        /* fall back to whatever we have */
-      }
+    let cover = ''
+    // Open the link through the preview service: it gives the place photo, and
+    // for short links (maps.app.goo.gl) the full address the link points to.
+    try {
+      const p = await fetchPreview(url)
+      cover = p.image || ''
+      if (!hit?.lat) hit = parseMapsUrl(p.url) || hit
+      if (!hit?.name && p.title) hit = { ...hit, name: p.title.replace(/\s*[-·|]\s*Google Maps\s*$/i, '').trim() }
+    } catch {
+      /* fall back to whatever the link itself says */
     }
     setBusy('')
     if (!hit) {
@@ -72,6 +73,7 @@ export default function PlaceForm({ onSave, onClose }) {
       ...s,
       website: '',
       mapsUrl: url,
+      cover: cover || s.cover,
       name: s.name || name,
       ...(hit.lat != null ? { lat: hit.lat, lng: hit.lng, place: name || `${hit.lat.toFixed(4)}, ${hit.lng.toFixed(4)}`, mapsName: hit.name } : {}),
     }))
@@ -146,7 +148,7 @@ export default function PlaceForm({ onSave, onClose }) {
         {f.cover && (
           <div className="relative h-36 overflow-hidden rounded-2xl sm:col-span-2">
             <img src={f.cover} alt="" className="h-full w-full object-cover" />
-            <span className="lbl absolute left-3 top-3 rounded-md bg-ink/70 px-2 py-1">From {domainOf(f.website)}</span>
+            <span className="lbl absolute left-3 top-3 rounded-md bg-ink/70 px-2 py-1">From {f.website ? domainOf(f.website) : 'Google Maps'}</span>
           </div>
         )}
 
